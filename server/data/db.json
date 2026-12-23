@@ -1,0 +1,17 @@
+{
+  "codes": [
+    {
+      "code": "WRAP-DEMO-0001",
+      "maxUses": 50,
+      "uses": 0,
+      "expiresAt": null,
+      "note": "本地试用",
+      "createdAt": "2026-12-22T07:21:55.222Z"
+    }
+  ],
+  "redemptions": [],
+  "gifts": [],
+  "shares": [],
+  "patterns": [],
+  "orders": []
+}

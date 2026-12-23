@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>本地抠图测试</title>
+  <style>
+    body {
+      font-family: "Microsoft YaHei", sans-serif;
+      padding: 24px;
+      background: #faf7f5;
+      color: #333;
+    }
+    .row {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e6ddd6;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .preview {
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: repeating-conic-gradient(#f3d1dc 0% 25%, #fff 0% 50%) 50% / 20px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px dashed #d9a7a0;
+    }
+    .preview img {
+      max-width: 100%;
+      max-height: 100%;
+      display: none;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #9a2f3a;
+    }
+    button, input[type="file"] {
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <h2>本地 AI 抠图测试</h2>
+  <p>1. 选择一张猫/狗/人物图片 → 2. 等待几秒到几十秒 → 3. 看下面透明底结果</p>
+
+  <div class="card" style="margin-bottom: 16px;">
+    <input type="file" id="cutoutInput" accept="image/*">
+    <div class="status" id="status">请选择图片</div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <p>原图</p>
+      <img id="originImg" style="max-width: 260px; max-height: 260px; display: none;" />
+    </div>
+
+    <div class="card">
+      <p>抠图结果（格子=透明背景）</p>
+      <div class="preview">
+        <img id="cutoutResult" />
+      </div>
+      <p style="margin-top: 12px;">
+        <a id="downloadLink" style="display: none;" download="cutout.png">下载透明 PNG</a>
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const input = document.getElementById('cutoutInput');
+    const statusEl = document.getElementById('status');
+    const originImg = document.getElementById('originImg');
+    const resultImg = document.getElementById('cutoutResult');
+    const downloadLink = document.getElementById('downloadLink');
+
+    input.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      // 预览原图
+      originImg.src = URL.createObjectURL(file);
+      originImg.style.display = 'block';
+
+      // 清空上次结果
+      resultImg.style.display = 'none';
+      resultImg.src = '';
+      downloadLink.style.display = 'none';
+
+      statusEl.textContent = '正在抠图，请稍等（CPU 可能要十几秒）...';
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/remove-bg', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!res.ok) {
+          const text = await res.text();
+          statusEl.textContent = '抠图失败：' + text;
+          alert('抠图失败：' + text);
+          return;
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+
+        resultImg.src = url;
+        resultImg.style.display = 'block';
+
+        downloadLink.href = url;
+        downloadLink.style.display = 'inline-block';
+
+        statusEl.textContent = '抠图完成！';
+      } catch (err) {
+        statusEl.textContent = '连不上抠图服务，请确认 8000 端口窗口还在运行。';
+        alert('连接不上抠图服务，请确认 8000 端口的 PowerShell 窗口还开着。\n\n' + err);
+      }
+    });
+  </script>
+</body>
+</html>
