@@ -9,6 +9,17 @@ from rembg import remove, new_session
 from PIL import Image, ImageOps
 
 app = FastAPI()
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://你的项目名.vercel.app",  # 替换成Vercel给你的实际网址
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
 # 高质量模型在服务启动时预热；快速模型按需加载，避免每张照片重复创建模型。
