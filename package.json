@@ -9,6 +9,7 @@
     "start": "node server/index.mjs --prod"
   },
   "dependencies": {
+    "@imgly/background-removal": "^1.7.0",
     "express": "^4.21.2",
     "jspdf": "^2.5.2",
     "multer": "^1.4.5-lts.2",

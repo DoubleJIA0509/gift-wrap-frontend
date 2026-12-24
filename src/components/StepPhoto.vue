@@ -4,11 +4,9 @@ import { useDesignStore } from '../stores/design'
 import EdgeEditor from './EdgeEditor.vue'
 import PhotoCutoutEditor from './PhotoCutoutEditor.vue'
 import { makeSample } from '../lib/samples'
+import { removeBackground } from '@imgly/background-removal'
 
 const emit = defineEmits(['cutout-complete'])
-
-const CUTOUT_API_BASE =
-  import.meta.env.VITE_API_BASE_URL || 'https://gift-wrap-frontend.onrender.com'
 
 const cutoutMode = ref('fast')
 const store = useDesignStore()
@@ -16,6 +14,7 @@ const files = ref(null)
 const editing = ref(null)
 const subjectEditing = ref(null)
 const busy = ref(false)
+const busyText = ref('抠图处理中…')
 const error = ref('')
 
 const selected = computed(() =>
@@ -28,8 +27,8 @@ function addFiles(event) {
   error.value = ''
   ;[...(event.target.files || [])].forEach(file => {
     if (!file.type.startsWith('image/')) return
-    if (file.size > 6 * 1024 * 1024) {
-      error.value = `${file.name} 超过 6MB，请压缩后再上传`
+    if (file.size > 12 * 1024 * 1024) {
+      error.value = `${file.name} 超过 12MB`
       return
     }
     const reader = new FileReader()
@@ -86,31 +85,31 @@ function addSample(kind) {
 async function autoCutout(p) {
   busy.value = true
   error.value = ''
+  busyText.value = '正在准备抠图模型…'
 
   try {
-    const blob = await (await fetch(p.src)).blob()
-    const form = new FormData()
+    const sourceBlob = await (await fetch(p.src)).blob()
 
-    // 后端要求字段名是 file
-    form.append('file', blob, p.name || 'photo.png')
-
-    const response = await fetch(`${CUTOUT_API_BASE}/remove-bg`, {
-      method: 'POST',
-      body: form
+    const resultBlob = await removeBackground(sourceBlob, {
+      output: {
+        format: 'image/png'
+      },
+      progress: (key, current, total) => {
+        if (!total) return
+        const percent = Math.round((current / total) * 100)
+        if (key?.includes('fetch')) {
+          busyText.value = `首次加载抠图模型 ${percent}%…`
+        } else {
+          busyText.value = `正在抠图 ${percent}%…`
+        }
+      }
     })
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}))
-      throw new Error(data.detail || data.error || '自动抠图失败')
-    }
-
-    const result = await response.blob()
 
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = () => resolve(String(reader.result))
       reader.onerror = () => reject(new Error('读取抠图结果失败'))
-      reader.readAsDataURL(result)
+      reader.readAsDataURL(resultBlob)
     })
 
     store.updateItem('photos', p.id, {
@@ -128,9 +127,11 @@ async function autoCutout(p) {
     store.selection = { kind: 'photo', id: p.id }
     emit('cutout-complete', p.id)
   } catch (e) {
-    error.value = e.message
+    console.error(e)
+    error.value = '抠图失败：' + (e?.message || '请检查网络后重试')
   } finally {
     busy.value = false
+    busyText.value = '抠图处理中…'
   }
 }
 
@@ -161,7 +162,7 @@ function uploadTemplate(e) {
       >
       <span class="upload-plus">＋</span>
       <b>选择照片上传</b>
-      <small>JPG / PNG / WEBP · 单张最大 6MB</small>
+      <small>JPG / PNG / WEBP · 单张最大 12MB</small>
     </label>
 
     <div class="subcard">
@@ -196,13 +197,12 @@ function uploadTemplate(e) {
     </div>
 
     <label class="field">
-      抠图质量
+      抠图方式
       <select v-model="cutoutMode">
-        <option value="fast">标准模式（免费服务器推荐）</option>
-        <option value="high">兼容模式（当前仍使用轻量模型）</option>
+        <option value="fast">浏览器本地 AI 抠图（推荐）</option>
       </select>
       <small class="muted">
-        当前使用轻量抠图模型；第一次请求可能需要等待 30–60 秒唤醒服务。
+        首次点击会自动下载模型并缓存，之后抠图会快很多；不需要服务器，也不需要你电脑开机。
       </small>
     </label>
 
@@ -233,7 +233,7 @@ function uploadTemplate(e) {
           <button @click="p.hidden = !p.hidden">{{ p.hidden ? '显示' : '隐藏' }}</button>
           <button @click="edit(p)">修边</button>
           <button :disabled="busy" @click="autoCutout(p)">
-            {{ busy ? '抠图处理中…' : 'AI 抠图' }}
+            {{ busy ? busyText : 'AI 抠图' }}
           </button>
           <button @click="store.removeItem('photos', p.id)">删除</button>
         </div>
